@@ -1,7 +1,8 @@
 {
   "domain": "sinotek_tuya",
   "name": "Sinotek Tuya Charger",
-  "version": "0.3.2",
+  "codeowners": ["@sinotek"],
+  "documentation": "https://github.com/Dukwang2/Sinotek-Tuya-HAIntegration",
   "config_flow": true,
   "dependencies": [
     "network"
@@ -11,5 +12,6 @@
   ],
   "iot_class": "local_polling",
   "integration_type": "device",
-  "codeowners": []
+  "issue_tracker": "https://github.com/Dukwang2/Sinotek-Tuya-HAIntegration/issues",
+  "version": "0.3.3"
 }
