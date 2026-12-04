@@ -98,6 +98,10 @@
   },
   "config_subentries": {
     "charger": {
+      "entry_type": "Charger",
+      "initiate_flow": {
+        "user": "Add charger"
+      },
       "abort": {
         "already_configured": "This charger is already configured.",
         "cloud_failed": "Could not read the Tuya Cloud account.",

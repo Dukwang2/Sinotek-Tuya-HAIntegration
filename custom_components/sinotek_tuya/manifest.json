@@ -1,17 +1,22 @@
 {
   "domain": "sinotek_tuya",
   "name": "Sinotek Tuya Charger",
-  "codeowners": ["@Dukwang2"],
-  "documentation": "https://github.com/Dukwang2/Sinotek-Tuya-HAIntegration",
+  "categories": [
+    "energy.ev_charging"
+  ],
+  "codeowners": [
+    "@Dukwang2"
+  ],
   "config_flow": true,
   "dependencies": [
     "network"
   ],
+  "documentation": "https://github.com/Dukwang2/Sinotek-Tuya-HAIntegration",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/Dukwang2/Sinotek-Tuya-HAIntegration/issues",
   "requirements": [
     "tinytuya==1.21.1"
   ],
-  "iot_class": "local_polling",
-  "integration_type": "device",
-  "issue_tracker": "https://github.com/Dukwang2/Sinotek-Tuya-HAIntegration/issues",
   "version": "0.3.3"
 }
