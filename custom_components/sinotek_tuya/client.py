@@ -80,7 +80,14 @@ def cloud_devices(region, access_id, secret, user_id):
     )
     if not isinstance(response, dict) or not response.get("success"):
         raise ValueError("Tuya Cloud did not return the linked account's devices")
-    devices = import_devices(json.dumps(response.get("result")))
+    rows = response.get("result")
+    if not isinstance(rows, list):
+        raise ValueError("Tuya Cloud returned an invalid device list")
+    # A linked account can be saved before it has any devices. Keep malformed
+    # responses and nonempty lists without usable keys as validation failures.
+    if not rows:
+        return {}
+    devices = import_devices(json.dumps(rows))
     # Cloud IP is the public egress address, not a LAN endpoint.
     for device in devices.values():
         device["host"] = ""

@@ -9,6 +9,8 @@ Copy `custom_components/sinotek_tuya` into the HA config directory's `custom_com
 
 ## Add a charger
 
+You can save a Tuya Cloud account even when it has no linked devices. After linking devices in Tuya, choose **Add device** under the saved account to fetch the current device list; you do not need to configure the account again.
+
 Choose **Add Tuya Cloud account** first. Enter a name, region, Access ID, Access Secret and the linked Tuya Smart or Smart Life account UID. The account is saved in a separate HA config entry. Then choose **Add device**. With one saved account, Sinotek uses it automatically; with several accounts, choose the one to use. **Other setup methods** lets you add another account or set up a charger with an existing key. To update or remove an account, use its **Reconfigure** or **Delete** menu. Chargers added through a saved account are listed under that account and use their own Local Keys on the LAN. Removing a cloud account also removes its charger subentries from HA. Standalone chargers can still be added with an imported or manual key.
 - **Import existing TinyTuya keys** is an alternative when you have a TinyTuya `devices.json`. Paste its contents locally into HA. Discovery fills the address and protocol and the import fills the name, ID and key. Select the charger and confirm.
 - **Discover on the local network** sends a Tuya 3.5 discovery request as well as listening for passive broadcasts. When a key is not already available, supply that device's 16-byte Local Key. You can also enter the IP and device details manually.
