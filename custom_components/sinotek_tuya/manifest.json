@@ -1,7 +1,7 @@
 {
   "domain": "sinotek_tuya",
   "name": "Sinotek Tuya Charger",
-  "codeowners": ["@sinotek"],
+  "codeowners": ["@Dukwang2"],
   "documentation": "https://github.com/Dukwang2/Sinotek-Tuya-HAIntegration",
   "config_flow": true,
   "dependencies": [
