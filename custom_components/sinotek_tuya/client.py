@@ -92,6 +92,20 @@ def cloud_devices(region, access_id, secret, user_id):
     if not isinstance(response, dict) or not response.get("success"):
         # Only log numeric error codes. Raw responses may contain credentials.
         code = response.get("code", response.get("Err")) if isinstance(response, dict) else None
+        payload = response.get("Payload") if isinstance(response, dict) else None
+        if str(code) == "911" and isinstance(payload, str):
+            reason = next(
+                (label for label, phrases in (
+                    ("invalid client ID", ("clientid is invalid", "client id is invalid", "invalid client")),
+                    ("invalid signature", ("sign invalid", "signature invalid", "invalid signature")),
+                    ("invalid request time", ("request time is invalid", "timestamp", "request time")),
+                    ("IP restriction", ("ip whitelist", "ip not", "ip address", "ip forbidden")),
+                    ("permission denied", ("permission", "unauthorized", "not authorized")),
+                    ("no response", ("no response",)),
+                ) if any(phrase in payload.lower() for phrase in phrases)),
+                "unclassified token error",
+            )
+            _LOGGER.warning("Tuya Cloud token rejected (%s): %s", region, reason)
         _LOGGER.warning(
             "Tuya Cloud device request rejected (%s): code=%s, response_type=%s",
             region, code if type(code) is int or (isinstance(code, str) and code.isascii() and code.isdecimal()) else "unavailable",
