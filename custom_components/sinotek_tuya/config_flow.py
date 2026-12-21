@@ -15,6 +15,17 @@ from .accounts import configured_devices
 
 _SECRET = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
 
+# Keep TinyTuya region codes stable in stored accounts and API requests.
+_CLOUD_REGIONS = {
+    "cn": "China (CN)",
+    "us": "US-West",
+    "us-e": "US-East",
+    "eu": "EU-Central",
+    "eu-w": "EU-West",
+    "sg": "Singapore",
+    "in": "India",
+}
+
 
 async def connection_error(hass, data):
     if len(data["local_key"].encode()) != 16:
@@ -140,14 +151,19 @@ class SinotekFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if entry:
                     return self.async_update_reload_and_abort(
                         entry, data=payload, unique_id=f"cloud:{account_id}",
-                        title=f'{data["name"]} ({data["region"]})',
+                        title=f'{data["name"]} ({_CLOUD_REGIONS[data["region"]]})',
                     )
                 return self.async_create_entry(
-                    title=f'{data["name"]} ({data["region"]})', data=payload
+                    title=f'{data["name"]} ({_CLOUD_REGIONS[data["region"]]})', data=payload
                 )
         schema = vol.Schema({
             vol.Required("name", default="Tuya Cloud"): str,
-            vol.Required("region", default="cn"): vol.In(("cn", "us", "us-e", "eu", "eu-w", "sg", "in")),
+            vol.Required("region", default="cn"): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=[
+                    {"value": code, "label": label}
+                    for code, label in _CLOUD_REGIONS.items()
+                ])
+            ),
             vol.Required("access_id"): str,
             (vol.Optional if entry else vol.Required)("access_secret"): _SECRET,
             vol.Required("user_id"): str,
