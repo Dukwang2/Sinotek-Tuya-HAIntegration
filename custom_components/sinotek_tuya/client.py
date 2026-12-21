@@ -2,8 +2,11 @@
 
 from contextlib import contextmanager
 import json
+import logging
 
 import tinytuya
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class DeviceError(Exception):
@@ -72,22 +75,42 @@ def cloud_devices(region, access_id, secret, user_id):
 
     if not all(value.strip() for value in (access_id, secret, user_id)):
         raise ValueError("Cloud API credentials and User ID are required")
-    cloud = tinytuya.Cloud(
-        apiRegion=region, apiKey=access_id.strip(), apiSecret=secret.strip()
-    )
-    response = cloud.cloudrequest(
-        f"/v1.0/users/{quote(user_id.strip(), safe='')}/devices"
-    )
+    try:
+        cloud = tinytuya.Cloud(
+            apiRegion=region, apiKey=access_id.strip(), apiSecret=secret.strip()
+        )
+    except Exception as error:
+        _LOGGER.warning("Tuya Cloud token setup failed (%s): %s", region, type(error).__name__)
+        raise
+    try:
+        response = cloud.cloudrequest(
+            f"/v1.0/users/{quote(user_id.strip(), safe='')}/devices"
+        )
+    except Exception as error:
+        _LOGGER.warning("Tuya Cloud device request failed (%s): %s", region, type(error).__name__)
+        raise
     if not isinstance(response, dict) or not response.get("success"):
+        # Only log numeric error codes. Raw responses may contain credentials.
+        code = response.get("code", response.get("Err")) if isinstance(response, dict) else None
+        _LOGGER.warning(
+            "Tuya Cloud device request rejected (%s): code=%s, response_type=%s",
+            region, code if type(code) is int or (isinstance(code, str) and code.isascii() and code.isdecimal()) else "unavailable",
+            type(response).__name__,
+        )
         raise ValueError("Tuya Cloud did not return the linked account's devices")
     rows = response.get("result")
     if not isinstance(rows, list):
+        _LOGGER.warning("Tuya Cloud invalid device list (%s): %s", region, type(rows).__name__)
         raise ValueError("Tuya Cloud returned an invalid device list")
     # A linked account can be saved before it has any devices. Keep malformed
     # responses and nonempty lists without usable keys as validation failures.
     if not rows:
         return {}
-    devices = import_devices(json.dumps(rows))
+    try:
+        devices = import_devices(json.dumps(rows))
+    except ValueError:
+        _LOGGER.warning("Tuya Cloud returned %d devices without usable keys (%s)", len(rows), region)
+        raise
     # Cloud IP is the public egress address, not a LAN endpoint.
     for device in devices.values():
         device["host"] = ""
