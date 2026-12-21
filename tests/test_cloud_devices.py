@@ -12,7 +12,7 @@ class CloudDevicesTests(unittest.TestCase):
     def setUp(self):
         self.cloud = Mock()
         self.tinytuya = types.ModuleType("tinytuya")
-        self.tinytuya.Cloud = Mock(return_value=self.cloud)
+        self.tinytuya.Cloud = type("Cloud", (), {"_tuyaplatform": Mock()})
         spec = importlib.util.spec_from_file_location(
             "charger_client",
             Path(__file__).resolve().parents[1]
@@ -21,6 +21,8 @@ class CloudDevicesTests(unittest.TestCase):
         self.client = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, tinytuya=self.tinytuya):
             spec.loader.exec_module(self.client)
+        self.diagnostic_cloud = self.client._DiagnosticCloud
+        self.client._DiagnosticCloud = Mock(return_value=self.cloud)
 
     def fetch(self, response):
         self.cloud.cloudrequest.return_value = response
@@ -29,6 +31,16 @@ class CloudDevicesTests(unittest.TestCase):
     def test_empty_account_succeeds(self):
         self.assertEqual(self.fetch({"success": True, "result": []}), {})
         self.cloud.cloudrequest.assert_called_once_with("/v1.0/users/uid/devices")
+
+    def test_original_token_error_code_is_logged_without_payload(self):
+        response = {"success": False, "code": 1114, "msg": "sensitive payload"}
+        self.tinytuya.Cloud._tuyaplatform.return_value = response
+        cloud = self.diagnostic_cloud()
+        cloud.apiRegion = "us"
+        with self.assertLogs("charger_client", level="WARNING") as captured:
+            self.assertIs(cloud._tuyaplatform("token?grant_type=1"), response)
+        self.assertIn("code=1114", captured.output[0])
+        self.assertNotIn("sensitive payload", captured.output[0])
 
     def test_api_failures_and_malformed_results_are_rejected(self):
         for response in (

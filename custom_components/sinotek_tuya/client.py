@@ -9,6 +9,29 @@ import tinytuya
 _LOGGER = logging.getLogger(__name__)
 
 
+def _numeric_error_code(response):
+    """Return only a numeric code, never the API response or credentials."""
+    code = response.get("code", response.get("Err")) if isinstance(response, dict) else None
+    if type(code) is int or (isinstance(code, str) and code.isascii() and code.isdecimal()):
+        return code
+    return "unavailable"
+
+
+class _DiagnosticCloud(tinytuya.Cloud):
+    """Preserve the original Tuya token error code before TinyTuya wraps it."""
+
+    def _tuyaplatform(self, uri, *args, **kwargs):
+        response = super()._tuyaplatform(uri, *args, **kwargs)
+        if uri == "token?grant_type=1" and (
+            not isinstance(response, dict) or not response.get("success")
+        ):
+            _LOGGER.warning(
+                "Tuya Cloud upstream token failure (%s): code=%s",
+                self.apiRegion, _numeric_error_code(response),
+            )
+        return response
+
+
 class DeviceError(Exception):
     """The charger did not accept or answer a local query."""
 
@@ -76,7 +99,7 @@ def cloud_devices(region, access_id, secret, user_id):
     if not all(value.strip() for value in (access_id, secret, user_id)):
         raise ValueError("Cloud API credentials and User ID are required")
     try:
-        cloud = tinytuya.Cloud(
+        cloud = _DiagnosticCloud(
             apiRegion=region, apiKey=access_id.strip(), apiSecret=secret.strip()
         )
     except Exception as error:
@@ -91,24 +114,9 @@ def cloud_devices(region, access_id, secret, user_id):
         raise
     if not isinstance(response, dict) or not response.get("success"):
         # Only log numeric error codes. Raw responses may contain credentials.
-        code = response.get("code", response.get("Err")) if isinstance(response, dict) else None
-        payload = response.get("Payload") if isinstance(response, dict) else None
-        if str(code) == "911" and isinstance(payload, str):
-            reason = next(
-                (label for label, phrases in (
-                    ("invalid client ID", ("clientid is invalid", "client id is invalid", "invalid client")),
-                    ("invalid signature", ("sign invalid", "signature invalid", "invalid signature")),
-                    ("invalid request time", ("request time is invalid", "timestamp", "request time")),
-                    ("IP restriction", ("ip whitelist", "ip not", "ip address", "ip forbidden")),
-                    ("permission denied", ("permission", "unauthorized", "not authorized")),
-                    ("no response", ("no response",)),
-                ) if any(phrase in payload.lower() for phrase in phrases)),
-                "unclassified token error",
-            )
-            _LOGGER.warning("Tuya Cloud token rejected (%s): %s", region, reason)
         _LOGGER.warning(
             "Tuya Cloud device request rejected (%s): code=%s, response_type=%s",
-            region, code if type(code) is int or (isinstance(code, str) and code.isascii() and code.isdecimal()) else "unavailable",
+            region, _numeric_error_code(response),
             type(response).__name__,
         )
         raise ValueError("Tuya Cloud did not return the linked account's devices")
